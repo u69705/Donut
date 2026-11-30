@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Donut</title>
+  <style>
+    body {
+      background-color: #0d0d0d;
+      color: #00ff66;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+    }
+    pre {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 15px;
+      line-height: 15px;
+      letter-spacing: 2px;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <pre id="donut"></pre>
+
+  <script>
+    const CONFIG = {
+      direction: 1,
+      speed: 0.04,
+      axis: "X",
+      tiltX: 0.55,
+      tiltY: 0.0,
+      tiltZ: 0.25
+    };
+
+    const pre = document.getElementById("donut");
+
+    const letterTiers = [
+      "iljt", "rcvx", "nuvz", "eosz",
+      "acdf", "ghkp", "bdpq", "OQUC",
+      "DHKN", "GMRX", "BHWQ", "MWBQ"
+    ];
+
+    function rotate3D(x, y, z, ax, ay, az) {
+      let y1 = y * Math.cos(ax) - z * Math.sin(ax);
+      let z1 = y * Math.sin(ax) + z * Math.cos(ax);
+      let x1 = x;
+
+      let x2 = x1 * Math.cos(ay) + z1 * Math.sin(ay);
+      let z2 = -x1 * Math.sin(ay) + z1 * Math.cos(ay);
+      let y2 = y1;
+
+      let x3 = x2 * Math.cos(az) - y2 * Math.sin(az);
+      let y3 = x2 * Math.sin(az) + y2 * Math.cos(az);
+      let z3 = z2;
+
+      return [x3, y3, z3];
+    }
+
+    let angle = 0;
+    let lastTime = 0;
+
+    function renderFrame(timestamp) {
+      if (timestamp - lastTime >= 33) {
+        lastTime = timestamp;
+
+        const width = 80;
+        const height = 24;
+        const zBuffer = new Float32Array(width * height);
+        const screen = new Array(width * height).fill(" ");
+
+        const R1 = 1;
+        const R2 = 2;
+
+        const rotX = CONFIG.axis === "X" ? angle : 0;
+        const rotY = CONFIG.axis === "Y" ? angle : 0;
+        const rotZ = CONFIG.axis === "Z" ? angle : 0;
+
+        for (let j = 0; j < Math.PI * 2; j += 0.07) {
+          for (let i = 0; i < Math.PI * 2; i += 0.02) {
+            const cosJ = Math.cos(j), sinJ = Math.sin(j);
+            const cosI = Math.cos(i), sinI = Math.sin(i);
+
+            const baseX = (R2 + R1 * cosJ) * cosI;
+            const baseY = (R2 + R1 * cosJ) * sinI;
+            const baseZ = R1 * sinJ;
+
+            const normX = cosJ * cosI;
+            const normY = cosJ * sinI;
+            const normZ = sinJ;
+
+            let [x, y, z] = rotate3D(baseX, baseY, baseZ, rotX, rotY, rotZ);
+            let [nx, ny, nz] = rotate3D(normX, normY, normZ, rotX, rotY, rotZ);
+
+            [x, y, z] = rotate3D(x, y, z, CONFIG.tiltX, CONFIG.tiltY, CONFIG.tiltZ);
+            [nx, ny, nz] = rotate3D(nx, ny, nz, CONFIG.tiltX, CONFIG.tiltY, CONFIG.tiltZ);
+
+            const invZ = 1 / (z + 5);
+            const screenX = Math.floor(width / 2 + 30 * invZ * x);
+            const screenY = Math.floor(height / 2 + 15 * invZ * y);
+            const idx = screenX + width * screenY;
+
+            const luminance = nx * -0.45 + ny * -0.63 + nz * -0.63;
+
+            if (
+              screenY >= 0 && screenY < height &&
+              screenX >= 0 && screenX < width &&
+              invZ > zBuffer[idx]
+            ) {
+              zBuffer[idx] = invZ;
+              const normalizedLum = (luminance + 0.4) / 1.4;
+              const tierIndex = Math.max(
+                0,
+                Math.min(letterTiers.length - 1, Math.floor(normalizedLum * letterTiers.length))
+              );
+              const chars = letterTiers[tierIndex];
+              screen[idx] = chars[Math.floor(Math.random() * chars.length)];
+            }
+          }
+        }
+
+        let output = "";
+        for (let row = 0; row < height; row++) {
+          output += screen.slice(row * width, (row + 1) * width).join("") + "\n";
+        }
+        pre.textContent = output;
+
+        angle += CONFIG.speed * CONFIG.direction;
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>
